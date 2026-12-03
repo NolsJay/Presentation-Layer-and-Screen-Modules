@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="navy_900">#0A1A3A</color>
+    <color name="navy_700">#12306B</color>
+    <color name="blue_600">#1E63E9</color>
+    <color name="blue_500">#3B82F6</color>
+    <color name="blue_100">#DBEAFE</color>
+    <color name="white">#FFFFFF</color>
+    <color name="bg_light">#F4F7FD</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#5B6B8A</color>
+    <color name="error_red">#D93025</color>
+    <color name="success_green">#1E8E3E</color>
+    <color name="warning_amber">#F59E0B</color>
+</resources>

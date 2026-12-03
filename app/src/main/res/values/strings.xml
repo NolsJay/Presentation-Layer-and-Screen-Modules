@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FixFinder</string>
+    <string name="tagline">Local Repair Service Finder</string>
+
+    <!-- Shared -->
+    <string name="hint_email">Email address</string>
+    <string name="hint_password">Password</string>
+    <string name="hint_confirm_password">Confirm password</string>
+    <string name="action_retry">Retry</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_logout">Sign out</string>
+    <string name="action_sign_in_again">Sign in again</string>
+    <string name="splash_error_title">Cannot connect</string>
+    <string name="action_save">Save Changes</string>
+    <string name="action_submit">Submit</string>
+    <string name="action_cancel">Cancel</string>
+
+    <!-- Login -->
+    <string name="login_title">Welcome back</string>
+    <string name="login_subtitle">Sign in to find trusted repair services near you</string>
+    <string name="action_login">Sign in</string>
+    <string name="action_forgot">Forgot password?</string>
+    <string name="action_go_register">New to FixFinder? Create an account</string>
+
+    <!-- Register -->
+    <string name="register_title">Create your account</string>
+    <string name="register_subtitle">Choose how you will use FixFinder</string>
+    <string name="role_customer">Customer</string>
+    <string name="role_provider">Service Provider</string>
+    <string name="role_hint_customer">Find repair providers, save favorites and submit repair concerns.</string>
+    <string name="role_hint_provider">List your repair business. An administrator must verify it before a verified badge is shown.</string>
+    <string name="hint_business_name">Business or provider name</string>
+    <string name="hint_full_name">Full name</string>
+    <string name="hint_phone">Contact number</string>
+    <string name="hint_address">Address (optional)</string>
+    <string name="hint_address_provider">Business address or service area</string>
+    <string name="action_register">Create account</string>
+    <string name="action_go_login">Already have an account? Sign in</string>
+    <string name="provider_submitted_title">Business registered</string>
+    <string name="provider_submitted_message">Your business was submitted for administrator verification. You can set up your profile now; the verified badge appears after approval.</string>
+
+    <!-- Forgot password -->
+    <string name="forgot_title">Reset your password</string>
+    <string name="forgot_subtitle">Enter your account email and we will send you a reset link.</string>
+    <string name="action_send_reset">Send reset link</string>
+    <string name="action_back_login">Back to sign in</string>
+    <string name="forgot_sent">If an account exists for that email, a password reset link has been sent. Check your inbox and spam folder.</string>
+
+    <!-- Dashboards -->
+    <string name="shell_welcome">Welcome, %1$s</string>
+    <string name="admin_categories_seeded">Created %1$d default service categories.</string>
+
+    <!-- Bottom Navigation & Headers -->
+    <string name="nav_home">Home</string>
+    <string name="nav_categories">Categories</string>
+    <string name="nav_search">Search</string>
+    <string name="nav_concerns">My Concerns</string>
+    <string name="nav_favorites">Favorites</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_notifications">Notifications</string>
+    <string name="nav_reviews">Reviews</string>
+    <string name="nav_submit_concern">Submit Concern</string>
+    <string name="nav_provider_details">Provider Details</string>
+    <string name="nav_provider_list">Providers</string>
+</resources>

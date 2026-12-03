@@ -1,0 +1,138 @@
+rules_version = '2';
+// FixFinder Firestore security rules (covers every collection the app will use).
+// Roles live in users/{uid}.role = customer | provider | admin. Clients can never change role/active;
+// administrator accounts are promoted manually in the Firebase console.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- helpers ----------
+    function signedIn() { return request.auth != null; }
+    function uid() { return request.auth.uid; }
+    function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function myProfile() { return get(profilePath()).data; }
+    function activeUser() { return hasProfile() && myProfile().active == true; }
+    function isAdmin() { return activeUser() && myProfile().role == 'admin'; }
+    function isProvider() { return activeUser() && myProfile().role == 'provider'; }
+    function isCustomer() { return activeUser() && myProfile().role == 'customer'; }
+    function changed(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasAny(fields); }
+    function onlyChanged(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+
+    // ---------- users ----------
+    match /users/{userId} {
+      allow read: if signedIn() && (uid() == userId || isAdmin());
+      // Self-registration: only customer or provider. 'admin' can never be chosen here.
+      allow create: if signedIn() && uid() == userId
+                    && request.resource.data.role in ['customer', 'provider']
+                    && request.resource.data.active == true;
+      allow update: if (activeUser() && uid() == userId && !changed(['role', 'active', 'email', 'createdAt']))
+                    || isAdmin();
+      allow delete: if isAdmin();
+
+      // Recent searches (private to the owner)
+      match /recentSearches/{searchId} {
+        allow read, write: if signedIn() && uid() == userId && activeUser();
+      }
+    }
+
+    // ---------- providers (document id == owner's uid) ----------
+    match /providers/{providerId} {
+      allow read: if activeUser();
+      // Registration happens in the same batch as the users document, so inspect the state AFTER the write.
+      allow create: if signedIn() && uid() == providerId
+                    && getAfter(profilePath()).data.role == 'provider'
+                    && request.resource.data.verified == false
+                    && request.resource.data.verificationStatus == 'pending';
+      allow update: if (isProvider() && uid() == providerId
+                        && !changed(['verified', 'verificationStatus', 'userId', 'averageRating', 'reviewCount', 'ratingTotal', 'createdAt']))
+                    || isAdmin()
+                    // Rating aggregates, adjusted by a customer when saving/editing/removing a review.
+                    || (isCustomer()
+                        && onlyChanged(['averageRating', 'reviewCount', 'ratingTotal'])
+                        && request.resource.data.reviewCount >= 0
+                        && request.resource.data.reviewCount - resource.data.reviewCount >= -1
+                        && request.resource.data.reviewCount - resource.data.reviewCount <= 1
+                        && request.resource.data.ratingTotal - resource.data.ratingTotal >= -5
+                        && request.resource.data.ratingTotal - resource.data.ratingTotal <= 5);
+      allow delete: if isAdmin();
+    }
+
+    // ---------- categories ----------
+    match /categories/{categoryId} {
+      allow read: if activeUser();
+      allow write: if isAdmin();
+    }
+
+    // ---------- services ----------
+    match /services/{serviceId} {
+      allow read: if activeUser();
+      allow create: if isProvider() && request.resource.data.providerId == uid();
+      allow update: if (isProvider() && resource.data.providerId == uid() && request.resource.data.providerId == uid())
+                    || isAdmin();
+      allow delete: if (isProvider() && resource.data.providerId == uid()) || isAdmin();
+    }
+
+    // ---------- repair concerns ----------
+    match /concerns/{concernId} {
+      allow read: if activeUser() && (
+                      resource.data.userId == uid()
+                      || resource.data.providerId == uid()
+                      || (isProvider() && resource.data.providerId == null)
+                      || isAdmin());
+      allow create: if isCustomer() && request.resource.data.userId == uid()
+                    && request.resource.data.status == 'Pending';
+      allow update: if activeUser() && (
+                      // customer may only cancel their own open concern
+                      (resource.data.userId == uid()
+                        && onlyChanged(['status', 'updatedAt'])
+                        && request.resource.data.status == 'Cancelled'
+                        && resource.data.status in ['Pending', 'Received'])
+                      // provider may work on concerns addressed to them or still unassigned
+                      || (isProvider()
+                        && (resource.data.providerId == uid() || resource.data.providerId == null)
+                        && onlyChanged(['status', 'updatedAt', 'providerId', 'providerName'])
+                        && request.resource.data.status in ['Received', 'In Progress', 'Completed', 'Cancelled'])
+                      || isAdmin());
+      allow delete: if isAdmin();
+    }
+
+    // ---------- reviews (document id == providerId_userId: one review per customer per provider) ----------
+    match /reviews/{reviewId} {
+      allow read: if activeUser();
+      allow create: if isCustomer() && request.resource.data.userId == uid()
+                    && reviewId == request.resource.data.providerId + '_' + uid()
+                    && request.resource.data.rating is int
+                    && request.resource.data.rating >= 1 && request.resource.data.rating <= 5;
+      allow update: if (activeUser() && resource.data.userId == uid()
+                        && onlyChanged(['rating', 'comment', 'reviewDate'])
+                        && request.resource.data.rating is int
+                        && request.resource.data.rating >= 1 && request.resource.data.rating <= 5)
+                    || (activeUser() && onlyChanged(['reported']))
+                    || isAdmin();
+      allow delete: if (activeUser() && resource.data.userId == uid()) || isAdmin();
+    }
+
+    // ---------- favorites (document id == userId_providerId: duplicates impossible) ----------
+    match /favorites/{favoriteId} {
+      allow read: if activeUser() && resource.data.userId == uid();
+      allow create: if isCustomer() && request.resource.data.userId == uid()
+                    && favoriteId == uid() + '_' + request.resource.data.providerId;
+      allow update: if false;
+      allow delete: if activeUser() && resource.data.userId == uid();
+    }
+
+    // ---------- notifications ----------
+    match /notifications/{notificationId} {
+      allow read: if activeUser() && resource.data.userId == uid();
+      allow create: if activeUser() && request.resource.data['read'] == false;
+      allow update: if activeUser() && resource.data.userId == uid() && onlyChanged(['read']);
+      allow delete: if activeUser() && resource.data.userId == uid();
+    }
+
+    // ---------- reports ----------
+    match /reports/{reportId} {
+      allow create: if activeUser() && request.resource.data.reporterId == uid();
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,27 @@
+rules_version = '2';
+// FixFinder Firebase Storage rules: signed-in users may read; only the owner may upload small images.
+service firebase.storage {
+  match /b/{bucket}/o {
+    function signedIn() { return request.auth != null; }
+    function validImage() {
+      return request.resource.size < 2 * 1024 * 1024
+          && request.resource.contentType.matches('image/(jpeg|png|webp)');
+    }
+
+    match /profiles/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == userId && validImage();
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+    match /providers/{providerId}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == providerId && validImage();
+      allow delete: if signedIn() && request.auth.uid == providerId;
+    }
+    match /concerns/{userId}/{fileName} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && request.auth.uid == userId && validImage();
+      allow delete: if signedIn() && request.auth.uid == userId;
+    }
+  }
+}
