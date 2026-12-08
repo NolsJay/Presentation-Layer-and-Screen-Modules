@@ -18,8 +18,10 @@ public class Report {
     private String details;
     private String status; // pending | resolved | dismissed
     private Date createdAt;
+    private Date updatedAt;
     private String resolvedBy;
     private Date resolvedAt;
+    private String adminNotes;
 
     public Report() { }
 
@@ -72,6 +74,10 @@ public class Report {
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
 
+    public Date getUpdatedAt() { return updatedAt; }
+
+    public void setUpdatedAt(Date updatedAt) { this.updatedAt = updatedAt; }
+
     public String getResolvedBy() { return resolvedBy; }
 
     public void setResolvedBy(String resolvedBy) { this.resolvedBy = resolvedBy; }
@@ -79,4 +85,8 @@ public class Report {
     public Date getResolvedAt() { return resolvedAt; }
 
     public void setResolvedAt(Date resolvedAt) { this.resolvedAt = resolvedAt; }
+
+    public String getAdminNotes() { return adminNotes; }
+
+    public void setAdminNotes(String adminNotes) { this.adminNotes = adminNotes; }
 }

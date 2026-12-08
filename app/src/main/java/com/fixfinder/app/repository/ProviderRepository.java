@@ -4,6 +4,7 @@ import com.fixfinder.app.models.ServiceProvider;
 import com.fixfinder.app.utils.Constants;
 import com.fixfinder.app.utils.ErrorMessages;
 import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 
@@ -61,7 +62,10 @@ public class ProviderRepository {
     }
 
     public void updateStatus(String providerId, String status, Callback<Void> callback) {
-        col.document(providerId).update("status", status)
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("status", status);
+        updates.put("updatedAt", FieldValue.serverTimestamp());
+        col.document(providerId).update(updates)
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
     }
@@ -70,6 +74,7 @@ public class ProviderRepository {
         Map<String, Object> updates = new HashMap<>();
         updates.put("verificationStatus", verificationStatus);
         updates.put("verified", verified);
+        updates.put("updatedAt", FieldValue.serverTimestamp());
 
         col.document(providerId).update(updates)
                 .addOnSuccessListener(v -> callback.onSuccess(null))

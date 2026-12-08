@@ -5,10 +5,13 @@ import com.fixfinder.app.utils.Constants;
 import com.fixfinder.app.utils.ErrorMessages;
 import com.google.firebase.firestore.CollectionReference;
 import com.google.firebase.firestore.DocumentReference;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
 
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Random;
 
 public class ConcernRepository {
@@ -54,7 +57,17 @@ public class ConcernRepository {
     }
 
     public void updateConcernStatus(String concernId, String status, Callback<Void> callback) {
-        col.document(concernId).update("status", status)
+        updateConcernStatus(concernId, status, null, null, callback);
+    }
+
+    public void updateConcernStatus(String concernId, String status, String providerId, String providerName, Callback<Void> callback) {
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("status", status);
+        updates.put("updatedAt", FieldValue.serverTimestamp());
+        if (providerId != null) updates.put("providerId", providerId);
+        if (providerName != null) updates.put("providerName", providerName);
+
+        col.document(concernId).update(updates)
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
     }

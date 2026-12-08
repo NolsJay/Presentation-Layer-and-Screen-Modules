@@ -47,10 +47,16 @@ public class ReportRepository {
     }
 
     public void updateStatus(String reportId, String status, String adminUserId, Callback<Void> callback) {
+        updateStatus(reportId, status, adminUserId, null, callback);
+    }
+
+    public void updateStatus(String reportId, String status, String adminUserId, String adminNotes, Callback<Void> callback) {
         Map<String, Object> updates = new HashMap<>();
         updates.put("status", status);
         updates.put("resolvedBy", adminUserId);
         updates.put("resolvedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+        updates.put("updatedAt", com.google.firebase.firestore.FieldValue.serverTimestamp());
+        if (adminNotes != null) updates.put("adminNotes", adminNotes);
         col.document(reportId).update(updates)
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));

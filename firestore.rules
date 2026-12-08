@@ -1,7 +1,7 @@
 ﻿rules_version = '2';
-// FixFinder Firestore security rules (aligned to this Android codebase).
+// FixFinder Firestore security rules (production-aligned to this Android codebase).
 // Collections: users, providers, categories, services, concerns, reviews, favorites, notifications, reports.
-// Roles: users/{uid}.role = customer | provider | admin. Admin promoted manually in console / Admin SDK.
+// Roles: users/{uid}.role = customer | provider | admin. Admin is promoted manually in Console/Admin SDK.
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -20,10 +20,13 @@ service cloud.firestore {
     // ---------- users ----------
     match /users/{userId} {
       allow read: if signedIn() && (uid() == userId || isAdmin());
+      // Self-signup only. Clients may never self-assign admin or create inactive accounts.
       allow create: if signedIn() && uid() == userId
                     && request.resource.data.userId == userId
                     && request.resource.data.role in ['customer', 'provider']
-                    && request.resource.data.active == true;
+                    && request.resource.data.active == true
+                    && request.resource.data.email is string;
+      // Users can edit their own profile fields but cannot escalate privileges or tamper with identity fields.
       allow update: if (activeUser() && uid() == userId
                         && !changed(['role', 'active', 'email', 'createdAt', 'userId']))
                     || isAdmin();
@@ -37,19 +40,24 @@ service cloud.firestore {
     // ---------- providers (document id == owner's uid, 1:1) ----------
     match /providers/{providerId} {
       allow read: if activeUser();
+      // Created during provider registration (same batch as users/{uid}).
       allow create: if signedIn() && uid() == providerId
                     && getAfter(profilePath()).data.role == 'provider'
                     && request.resource.data.providerId == providerId
                     && request.resource.data.userId == providerId
+                    && request.resource.data.active == true
                     && request.resource.data.verified == false
                     && request.resource.data.verificationStatus == 'pending'
                     && request.resource.data.reviewCount == 0
                     && request.resource.data.ratingTotal == 0
                     && request.resource.data.averageRating == 0;
-      allow update: if (isProvider() && uid() == providerId
+      allow update: if
+                    // Provider can manage own profile but not verification/rating identity fields.
+                    (isProvider() && uid() == providerId
                         && !changed(['providerId','userId','verified','verificationStatus','averageRating','reviewCount','ratingTotal','createdAt']))
+                    // Admin can verify/suspend/edit.
                     || isAdmin()
-                    // rating aggregate updates by client transaction when saving/removing a review
+                    // Customer review transaction may update rating aggregates only, with bounded deltas.
                     || (isCustomer()
                         && onlyChanged(['averageRating', 'reviewCount', 'ratingTotal', 'updatedAt'])
                         && request.resource.data.reviewCount is int
@@ -66,13 +74,15 @@ service cloud.firestore {
     // ---------- categories ----------
     match /categories/{categoryId} {
       allow read: if activeUser();
-      allow write: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     // ---------- services ----------
     match /services/{serviceId} {
       allow read: if activeUser();
-      allow create: if isProvider() && request.resource.data.providerId == uid();
+      allow create: if isProvider()
+                    && request.resource.data.providerId == uid()
+                    && request.resource.data.serviceId == serviceId;
       allow update: if (isProvider() && resource.data.providerId == uid() && request.resource.data.providerId == uid())
                     || isAdmin();
       allow delete: if (isProvider() && resource.data.providerId == uid()) || isAdmin();
@@ -85,14 +95,17 @@ service cloud.firestore {
                       || resource.data.providerId == uid()
                       || (isProvider() && resource.data.providerId == null)
                       || isAdmin());
-      allow create: if isCustomer() && request.resource.data.userId == uid()
+      allow create: if isCustomer()
+                    && request.resource.data.userId == uid()
                     && request.resource.data.concernId == concernId
                     && request.resource.data.status == 'Pending';
       allow update: if activeUser() && (
+                      // Customer can cancel own concern before completion.
                       (resource.data.userId == uid()
                         && onlyChanged(['status', 'updatedAt'])
                         && request.resource.data.status == 'Cancelled'
                         && resource.data.status in ['Pending', 'Received'])
+                      // Provider can accept/update workflow status (including claiming an unassigned concern).
                       || (isProvider()
                         && (resource.data.providerId == uid() || resource.data.providerId == null)
                         && onlyChanged(['status', 'updatedAt', 'providerId', 'providerName'])
@@ -104,7 +117,8 @@ service cloud.firestore {
     // ---------- reviews (doc id == providerId_userId: one review per customer per provider) ----------
     match /reviews/{reviewId} {
       allow read: if activeUser() && (resource.data.hidden == false || isAdmin() || resource.data.userId == uid());
-      allow create: if isCustomer() && request.resource.data.userId == uid()
+      allow create: if isCustomer()
+                    && request.resource.data.userId == uid()
                     && request.resource.data.providerId is string
                     && reviewId == request.resource.data.providerId + '_' + uid()
                     && request.resource.data.reviewId == reviewId
@@ -112,11 +126,14 @@ service cloud.firestore {
                     && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
                     && request.resource.data.hidden == false
                     && request.resource.data.reported == false;
-      allow update: if (activeUser() && resource.data.userId == uid()
+      allow update: if
+                    // Owner can edit own review content/rating.
+                    (activeUser() && resource.data.userId == uid()
                         && onlyChanged(['rating', 'comment', 'reviewDate', 'updatedAt'])
                         && request.resource.data.rating is int
                         && request.resource.data.rating >= 1 && request.resource.data.rating <= 5)
-                    || (activeUser() && onlyChanged(['reported'])) // allow flagging
+                    // Any signed-in active user can flag a review for moderation.
+                    || (activeUser() && onlyChanged(['reported']) && request.resource.data.reported == true)
                     || isAdmin();
       allow delete: if (activeUser() && resource.data.userId == uid()) || isAdmin();
     }
@@ -124,9 +141,11 @@ service cloud.firestore {
     // ---------- favorites (doc id == userId_providerId) ----------
     match /favorites/{favoriteId} {
       allow read: if activeUser() && (resource.data.userId == uid() || isAdmin());
-      allow create: if isCustomer() && request.resource.data.userId == uid()
+      allow create: if isCustomer()
+                    && request.resource.data.userId == uid()
                     && request.resource.data.providerId is string
-                    && favoriteId == uid() + '_' + request.resource.data.providerId;
+                    && favoriteId == uid() + '_' + request.resource.data.providerId
+                    && request.resource.data.favoriteId == favoriteId;
       allow update: if false;
       allow delete: if activeUser() && (resource.data.userId == uid() || isAdmin());
     }
@@ -134,12 +153,14 @@ service cloud.firestore {
     // ---------- notifications ----------
     match /notifications/{notificationId} {
       allow read: if activeUser() && (resource.data.userId == uid() || isAdmin());
-      // Clients can create concern/system notifications for other users (e.g. provider->customer status update).
-      // Sensitive promo/broadcast notifications should be sent via Admin SDK/Cloud Function.
+      // Client-created notifications are limited to concern/system types (e.g. provider->customer status update).
+      // Promo/broadcast should be sent via Admin SDK/Cloud Function.
       allow create: if activeUser()
                     && request.resource.data.userId is string
                     && request.resource.data.read == false
-                    && request.resource.data.type in ['concern', 'system', 'promo'];
+                    && request.resource.data.type in ['concern', 'system']
+                    && request.resource.data.title is string
+                    && request.resource.data.message is string;
       allow update: if activeUser() && resource.data.userId == uid() && onlyChanged(['read']);
       allow delete: if activeUser() && (resource.data.userId == uid() || isAdmin());
     }
@@ -148,6 +169,7 @@ service cloud.firestore {
     match /reports/{reportId} {
       allow create: if activeUser()
                     && request.resource.data.reporterUserId == uid()
+                    && request.resource.data.reportedItemId is string
                     && request.resource.data.status == 'pending'
                     && request.resource.data.reportedItemType in ['provider', 'review'];
       allow read: if isAdmin() || (activeUser() && resource.data.reporterUserId == uid());

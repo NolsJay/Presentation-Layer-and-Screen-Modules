@@ -20,6 +20,7 @@ public class User {
     private String fcmToken;
     private boolean active;
     private Date createdAt;
+    private Date updatedAt;
 
     public User() { }
 
@@ -64,6 +65,10 @@ public class User {
     public Date getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
+
+    public Date getUpdatedAt() { return updatedAt; }
+
+    public void setUpdatedAt(Date updatedAt) { this.updatedAt = updatedAt; }
 
     public boolean hasRole(String expectedRole) { return expectedRole != null && expectedRole.equals(role); }
 }

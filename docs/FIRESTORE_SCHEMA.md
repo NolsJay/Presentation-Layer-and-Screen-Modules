@@ -1,38 +1,95 @@
-﻿# FixFinder - Firestore Database (Implemented)
+﻿# FixFinder Firestore Schema
 
-This project uses **Firebase Auth + Cloud Firestore + Firebase Storage** (see `app/build.gradle`).
+This schema is aligned to the current Android codebase (`models/`, `repository/`, `utils/Constants.java`) and Firestore rules/indexes in this repo.
 
-## Collections (match code)
+## Conventions
+- Firestore is the source of truth for app data; Firebase Auth holds credentials only (no passwords in Firestore).
+- Timestamps use Firestore server timestamps (`@ServerTimestamp` / `FieldValue.serverTimestamp()`).
+- `active` soft-delete flag is used where applicable.
+- `updatedAt` is maintained on mutable documents.
+- Denormalized fields are used for cheap list rendering (names, counts, rating aggregates) and are protected by rules where needed.
 
-| Collection | Doc ID | Purpose |
-|---|---|---|
-| `users` | Auth UID | User profile + role (`customer/provider/admin`) |
-| `providers` | owner UID (1:1 with provider user) | Public provider listing + rating aggregates |
-| `categories` | slug/auto | Service categories (admin-seeded) |
-| `services` | auto | Provider services (future/optional) |
-| `concerns` | auto | Repair concern workflow |
-| `reviews` | `${providerId}_${userId}` | One review per user per provider |
-| `favorites` | `${userId}_${providerId}` | Saved providers |
-| `notifications` | auto | In-app notifications |
-| `reports` | auto | Moderation reports |
+## Collections
 
-### Key constraints
-- `reviews` deterministic ID prevents duplicate reviews and supports atomic aggregate updates.
-- `favorites` deterministic ID makes save/unsave idempotent.
-- `providers` stores denormalized `averageRating`, `reviewCount`, `ratingTotal` for fast listing reads.
-- `concerns` stores denormalized names (`customerName`, `providerName`, `categoryName`) for inbox rendering.
+### `users` (`users/{userId}`)
+- **Doc ID:** Firebase Auth UID (same as `userId`).
+- **Key fields:** `userId`, `fullName`, `email`, `phoneNumber`, `address`, `role` (`customer|provider|admin`), `profileImageUrl`, `fcmToken`, `active`, `createdAt`, `updatedAt`.
+- **Notes:** `role`/`active`/identity fields are client-protected by rules. Admin role is assigned manually (Console/Admin SDK).
+- **Subcollection:** `recentSearches/{searchId}` (owner-only).
 
-## Files in this repo
-- `firestore.rules` - Firestore RBAC/validation rules (aligned with app code)
-- `firestore.indexes.json` - composite indexes for common queries
-- `storage.rules` - Storage image access rules
+### `providers` (`providers/{providerId}`)
+- **Doc ID:** owner user UID (`providerId == userId`, 1:1 with provider user).
+- **Key fields:** `providerId`, `userId`, `providerName`, `description`, `location`, `latitude`, `longitude`, `contactNumber`, `operatingHours`, `openMinutes`, `closeMinutes`, `openDays`, `status` (`available|unavailable|temporarily_closed`), `verificationStatus` (`pending|approved|rejected`), `verified`, `active`, `profileImageUrl`, `categoryIds[]`, `serviceNames[]` (denormalized), `averageRating`, `reviewCount`, `ratingTotal`, `createdAt`, `updatedAt`.
+- **Notes:** Provider can edit profile fields; verification/rating aggregate fields are protected. Rating aggregates are updated only by review transaction (bounded delta) or admin.
 
-## Deploy (Firebase CLI)
+### `categories` (`categories/{categoryId}`)
+- **Doc ID:** stable slug/id (e.g. `phone_repair`).
+- **Key fields:** `categoryId`, `categoryName`, `description`, `iconKey`, `sortOrder`, `active`, `createdAt`, `updatedAt`.
+- **Notes:** Read by active users; writes admin-only (seed uses batch).
+
+### `services` (`services/{serviceId}`)
+- **Doc ID:** auto ID.
+- **Key fields:** `serviceId`, `providerId`, `categoryId`, `serviceName`, `description`, `active`, `createdAt`, `updatedAt`.
+- **Notes:** Provider owns their service records; admin can moderate.
+
+### `concerns` (`concerns/{concernId}`)
+- **Doc ID:** auto ID (`concernId` stored in document; `concernCode` is human-readable).
+- **Key fields:** `concernId`, `concernCode`, `userId`, `customerName`, `categoryId`, `categoryName`, `providerId`, `providerName`, `concernTitle`, `description`, `imageUrl`, `preferredLocation`, `contactInfo`, `status` (`Pending|Received|In Progress|Completed|Cancelled`), `dateSubmitted`, `updatedAt`.
+- **Notes:** Customer creates as `Pending`. Customer may cancel own concern (limited statuses/fields). Provider/admin can progress workflow.
+
+### `reviews` (`reviews/{reviewId}`)
+- **Doc ID:** deterministic `${providerId}_${userId}` (enforces one review per customer per provider).
+- **Key fields:** `reviewId`, `userId`, `userName`, `providerId`, `rating` (1-5), `comment`, `hidden`, `reported`, `reviewDate`, `updatedAt`.
+- **Notes:** Owner can edit/delete own review. Active users can flag (`reported=true`). Admin can moderate.
+
+### `favorites` (`favorites/{favoriteId}`)
+- **Doc ID:** deterministic `${userId}_${providerId}` (enforces uniqueness).
+- **Key fields:** `favoriteId`, `userId`, `providerId`, `dateAdded`, `updatedAt`.
+- **Notes:** Immutable except delete/recreate; owner-only access.
+
+### `notifications` (`notifications/{notificationId}`)
+- **Doc ID:** auto ID.
+- **Key fields:** `notificationId`, `userId`, `type` (`concern|system|promo`), `title`, `message`, `referenceId`, `read`, `createdAt`.
+- **Notes:** Client can create concern/system notifications and mark own as read. Promo/broadcast should be sent by trusted backend (Admin SDK/Cloud Function).
+
+### `reports` (`reports/{reportId}`)
+- **Doc ID:** auto ID.
+- **Key fields:** `reportId`, `reporterUserId`, `reportedItemType` (`provider|review`), `reportedItemId`, `reason`, `details`, `status` (`pending|resolved|dismissed`), `createdAt`, `updatedAt`, `resolvedBy`, `resolvedAt`, `adminNotes`.
+- **Notes:** Reporter creates pending report; only admin resolves/updates/deletes. Legacy alias getters/setters kept in model (`reporterId/targetType/targetId`).
+
+## Denormalization / Index Rationale
+- Provider keeps `serviceNames`, `categoryIds`, and rating aggregates for fast list/search rendering without extra reads.
+- Concern/review store display names to avoid joins in lists.
+- Composite indexes support real query shapes:
+  - `providers`: `categoryIds` (array-contains) + `active`; top-rated active provider listings; category + verified + rating.
+  - `reviews`: `providerId + reviewDate desc` (and hidden-filter variant).
+  - `concerns`: `userId + dateSubmitted desc`, `providerId + dateSubmitted desc`, provider queue/status.
+  - `notifications`: `userId + createdAt desc`, unread filter.
+  - `favorites`: `userId + dateAdded desc`.
+  - `reports`: `status + createdAt desc` for admin moderation queue.
+
+## Atomic Review/Rating Transaction
+Implemented in `ReviewRepository.saveReview()` / `deleteReview()` using `FirebaseFirestore.runTransaction(...)`:
+1. Read review doc (`providers/{providerId}_{userId}`) and provider doc in the transaction.
+2. Compute new `ratingTotal`/`reviewCount` from current provider aggregates and old/new review rating.
+3. Create/update/delete review doc and update provider `averageRating`, `reviewCount`, `ratingTotal`, `updatedAt` atomically.
+4. Average is rounded to 1 decimal; counts/totals are clamped at >= 0.
+
+This prevents lost updates when multiple users submit/edit/delete reviews concurrently. Firestore rules also bound aggregate deltas for customer review transactions.
+
+## Deploy Commands
+Run from project root (Firebase CLI configured for the correct project):
+
 ```bash
 firebase deploy --only firestore:rules
 firebase deploy --only firestore:indexes
-firebase deploy --only storage
+# or both
+firebase deploy --only firestore:rules,firestore:indexes
 ```
 
-## Atomic review rating logic
-`ReviewRepository.saveReview()` / `deleteReview()` use a Firestore transaction to update the review doc and provider rating aggregates together (`ratingTotal`, `reviewCount`, `averageRating`) to avoid race conditions. For production hardening, move aggregate recalculation to a Cloud Function (Admin SDK) and keep client writes limited by rules.
+## Manual Firebase Console / Ops Steps
+- Promote an admin by setting `users/{uid}.role = "admin"` via Console/Admin SDK (do not expose in app).
+- Ensure Authentication providers (Email/Password) are enabled.
+- Create Firebase project config (`google-services.json`) for the Android app if not already present.
+- Deploy rules/indexes after schema changes; wait for composite indexes to finish building before production traffic.
+- For promo/broadcast notifications, use Admin SDK/Cloud Function (client rules intentionally disallow promo creates).

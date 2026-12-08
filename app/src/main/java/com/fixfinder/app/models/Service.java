@@ -17,6 +17,7 @@ public class Service {
     private String description;
     private boolean active;
     private Date createdAt;
+    private Date updatedAt;
 
     public Service() { }
 
@@ -49,4 +50,8 @@ public class Service {
     public Date getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
+
+    public Date getUpdatedAt() { return updatedAt; }
+
+    public void setUpdatedAt(Date updatedAt) { this.updatedAt = updatedAt; }
 }

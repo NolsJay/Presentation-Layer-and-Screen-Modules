@@ -14,6 +14,7 @@ public class Favorite {
     private String userId;
     private String providerId;
     private Date dateAdded;
+    private Date updatedAt;
 
     public Favorite() { }
 
@@ -34,4 +35,8 @@ public class Favorite {
     public Date getDateAdded() { return dateAdded; }
 
     public void setDateAdded(Date dateAdded) { this.dateAdded = dateAdded; }
+
+    public Date getUpdatedAt() { return updatedAt; }
+
+    public void setUpdatedAt(Date updatedAt) { this.updatedAt = updatedAt; }
 }

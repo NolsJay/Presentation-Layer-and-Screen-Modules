@@ -20,6 +20,7 @@ public class FavoriteRepository {
 
     public void addFavorite(String userId, String providerId, Callback<Void> callback) {
         Favorite favorite = new Favorite();
+        favorite.setFavoriteId(docId(userId, providerId));
         favorite.setUserId(userId);
         favorite.setProviderId(providerId);
 
@@ -50,16 +51,36 @@ public class FavoriteRepository {
                     }
                     List<String> providerIds = new ArrayList<>();
                     for (Favorite f : favorites) {
-                        providerIds.add(f.getProviderId());
+                        if (f.getProviderId() != null) providerIds.add(f.getProviderId());
                     }
-                    db.collection(Constants.COL_PROVIDERS)
-                            .whereIn("providerId", providerIds)
-                            .get()
-                            .addOnSuccessListener(pSnap -> {
-                                ArrayList<ServiceProvider> providers = new ArrayList<>(pSnap.toObjects(ServiceProvider.class));
-                                callback.onSuccess(providers);
-                            })
-                            .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+                    if (providerIds.isEmpty()) {
+                        callback.onSuccess(new ArrayList<>());
+                        return;
+                    }
+                    // Firestore whereIn supports up to 10 values per query.
+                    fetchProvidersByIds(providerIds, callback);
+                })
+                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+    }
+
+    private void fetchProvidersByIds(List<String> providerIds, Callback<ArrayList<ServiceProvider>> callback) {
+        ArrayList<ServiceProvider> all = new ArrayList<>();
+        fetchProvidersChunk(providerIds, 0, all, callback);
+    }
+
+    private void fetchProvidersChunk(List<String> ids, int start, ArrayList<ServiceProvider> acc, Callback<ArrayList<ServiceProvider>> callback) {
+        if (start >= ids.size()) {
+            callback.onSuccess(acc);
+            return;
+        }
+        int end = Math.min(start + 10, ids.size());
+        List<String> chunk = ids.subList(start, end);
+        db.collection(Constants.COL_PROVIDERS)
+                .whereIn("providerId", chunk)
+                .get()
+                .addOnSuccessListener(pSnap -> {
+                    acc.addAll(pSnap.toObjects(ServiceProvider.class));
+                    fetchProvidersChunk(ids, end, acc, callback);
                 })
                 .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
     }

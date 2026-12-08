@@ -4,6 +4,7 @@ import com.fixfinder.app.models.User;
 import com.fixfinder.app.utils.Constants;
 import com.fixfinder.app.utils.ErrorMessages;
 import com.google.firebase.firestore.CollectionReference;
+import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 
 import java.util.HashMap;
@@ -31,6 +32,7 @@ public class UserRepository {
         updates.put("fullName", fullName);
         updates.put("phoneNumber", phone);
         updates.put("address", address);
+        updates.put("updatedAt", FieldValue.serverTimestamp());
 
         col.document(userId).update(updates)
                 .addOnSuccessListener(v -> callback.onSuccess(null))
@@ -38,7 +40,10 @@ public class UserRepository {
     }
 
     public void updateFcmToken(String userId, String fcmToken, Callback<Void> callback) {
-        col.document(userId).update("fcmToken", fcmToken)
+        Map<String, Object> updates = new HashMap<>();
+        updates.put("fcmToken", fcmToken);
+        updates.put("updatedAt", FieldValue.serverTimestamp());
+        col.document(userId).update(updates)
                 .addOnSuccessListener(v -> callback.onSuccess(null))
                 .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
     }

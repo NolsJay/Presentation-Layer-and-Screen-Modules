@@ -79,6 +79,7 @@ public class AuthManager {
 
                         if (Constants.ROLE_PROVIDER.equals(role)) {
                             ServiceProvider provider = new ServiceProvider();
+                            provider.setProviderId(uid);
                             provider.setUserId(uid);
                             provider.setProviderName(businessName);
                             provider.setLocation(address);
@@ -87,6 +88,9 @@ public class AuthManager {
                             provider.setVerificationStatus(Constants.VERIFY_PENDING);
                             provider.setVerified(false);
                             provider.setActive(true);
+                            provider.setAverageRating(0);
+                            provider.setReviewCount(0);
+                            provider.setRatingTotal(0);
                             batch.set(db.collection(Constants.COL_PROVIDERS).document(uid), provider);
                         }
 
