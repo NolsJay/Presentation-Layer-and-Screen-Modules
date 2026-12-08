@@ -1,4 +1,4 @@
-package com.fixfinder.app.models;
+﻿package com.fixfinder.app.models;
 
 import com.google.firebase.firestore.DocumentId;
 import com.google.firebase.firestore.ServerTimestamp;
@@ -11,13 +11,15 @@ import java.util.Date;
 public class Report {
 
     private String reportId;
-    private String reporterId;
-    private String targetType;
-    private String targetId;
+    private String reporterUserId;
+    private String reportedItemType; // provider | review
+    private String reportedItemId;
     private String reason;
     private String details;
-    private String status;
+    private String status; // pending | resolved | dismissed
     private Date createdAt;
+    private String resolvedBy;
+    private Date resolvedAt;
 
     public Report() { }
 
@@ -26,17 +28,32 @@ public class Report {
 
     public void setReportId(String reportId) { this.reportId = reportId; }
 
-    public String getReporterId() { return reporterId; }
+    public String getReporterUserId() { return reporterUserId; }
 
-    public void setReporterId(String reporterId) { this.reporterId = reporterId; }
+    public void setReporterUserId(String reporterUserId) { this.reporterUserId = reporterUserId; }
 
-    public String getTargetType() { return targetType; }
+    /** Backward-compatible alias for older code paths. */
+    public String getReporterId() { return reporterUserId; }
 
-    public void setTargetType(String targetType) { this.targetType = targetType; }
+    public void setReporterId(String reporterId) { this.reporterUserId = reporterId; }
 
-    public String getTargetId() { return targetId; }
+    public String getReportedItemType() { return reportedItemType; }
 
-    public void setTargetId(String targetId) { this.targetId = targetId; }
+    public void setReportedItemType(String reportedItemType) { this.reportedItemType = reportedItemType; }
+
+    /** Backward-compatible alias. */
+    public String getTargetType() { return reportedItemType; }
+
+    public void setTargetType(String targetType) { this.reportedItemType = targetType; }
+
+    public String getReportedItemId() { return reportedItemId; }
+
+    public void setReportedItemId(String reportedItemId) { this.reportedItemId = reportedItemId; }
+
+    /** Backward-compatible alias. */
+    public String getTargetId() { return reportedItemId; }
+
+    public void setTargetId(String targetId) { this.reportedItemId = targetId; }
 
     public String getReason() { return reason; }
 
@@ -54,4 +71,12 @@ public class Report {
     public Date getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
+
+    public String getResolvedBy() { return resolvedBy; }
+
+    public void setResolvedBy(String resolvedBy) { this.resolvedBy = resolvedBy; }
+
+    public Date getResolvedAt() { return resolvedAt; }
+
+    public void setResolvedAt(Date resolvedAt) { this.resolvedAt = resolvedAt; }
 }

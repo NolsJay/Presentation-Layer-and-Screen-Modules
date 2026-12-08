@@ -1,4 +1,4 @@
-package com.fixfinder.app.models;
+﻿package com.fixfinder.app.models;
 
 import com.google.firebase.firestore.DocumentId;
 import com.google.firebase.firestore.ServerTimestamp;
@@ -35,6 +35,7 @@ public class ServiceProvider {
     private int reviewCount;
     private int ratingTotal;
     private Date createdAt;
+    private Date updatedAt;
 
     public ServiceProvider() { }
 
@@ -131,4 +132,8 @@ public class ServiceProvider {
     public Date getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }
+
+    public Date getUpdatedAt() { return updatedAt; }
+
+    public void setUpdatedAt(Date updatedAt) { this.updatedAt = updatedAt; }
 }

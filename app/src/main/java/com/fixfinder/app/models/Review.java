@@ -1,4 +1,4 @@
-package com.fixfinder.app.models;
+﻿package com.fixfinder.app.models;
 
 import com.google.firebase.firestore.DocumentId;
 import com.google.firebase.firestore.ServerTimestamp;
@@ -19,6 +19,7 @@ public class Review {
     private boolean hidden;
     private boolean reported;
     private Date reviewDate;
+    private Date updatedAt;
 
     public Review() { }
 
@@ -59,4 +60,8 @@ public class Review {
     public Date getReviewDate() { return reviewDate; }
 
     public void setReviewDate(Date reviewDate) { this.reviewDate = reviewDate; }
+
+    public Date getUpdatedAt() { return updatedAt; }
+
+    public void setUpdatedAt(Date updatedAt) { this.updatedAt = updatedAt; }
 }

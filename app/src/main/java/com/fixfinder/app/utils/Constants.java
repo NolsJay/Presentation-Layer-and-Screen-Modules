@@ -1,4 +1,4 @@
-package com.fixfinder.app.utils;
+﻿package com.fixfinder.app.utils;
 
 /** Central place for collection names, roles and status values (avoids typos in string literals). */
 public final class Constants {
@@ -38,6 +38,20 @@ public final class Constants {
     public static final String STATUS_COMPLETED = "Completed";
     public static final String STATUS_CANCELLED = "Cancelled";
 
+    // Notification types
+    public static final String NOTIF_CONCERN = "concern";
+    public static final String NOTIF_SYSTEM = "system";
+    public static final String NOTIF_PROMO = "promo";
+
+    // Report targets/status
+    public static final String REPORT_TARGET_PROVIDER = "provider";
+    public static final String REPORT_TARGET_REVIEW = "review";
+    public static final String REPORT_PENDING = "pending";
+    public static final String REPORT_RESOLVED = "resolved";
+    public static final String REPORT_DISMISSED = "dismissed";
+
     // Validation
     public static final int MIN_PASSWORD_LENGTH = 8;
+    public static final int MIN_RATING = 1;
+    public static final int MAX_RATING = 5;
 }
