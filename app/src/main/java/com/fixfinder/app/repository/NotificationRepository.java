@@ -1,58 +1,16 @@
 package com.fixfinder.app.repository;
-
-import com.fixfinder.app.models.AppNotification;
-import com.fixfinder.app.utils.Constants;
-import com.fixfinder.app.utils.ErrorMessages;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.DocumentSnapshot;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.Query;
-import com.google.firebase.firestore.WriteBatch;
-
-import java.util.ArrayList;
-
+import android.content.Context;
+import com.fixfinder.app.FixFinderApp;
+import com.fixfinder.app.models.*;
+import com.fixfinder.app.network.ApiClient; import com.fixfinder.app.network.ApiService; import com.fixfinder.app.utils.SessionManager;
+import java.util.ArrayList; import java.util.List; import java.util.Map;
 public class NotificationRepository {
-    private final FirebaseFirestore db = FirebaseFirestore.getInstance();
-    private final CollectionReference col = db.collection(Constants.COL_NOTIFICATIONS);
-
-    public void getUserNotifications(String userId, Callback<ArrayList<AppNotification>> callback) {
-        col.whereEqualTo("userId", userId)
-                .orderBy("createdAt", Query.Direction.DESCENDING)
-                .get()
-                .addOnSuccessListener(snap -> {
-                    ArrayList<AppNotification> list = new ArrayList<>(snap.toObjects(AppNotification.class));
-                    callback.onSuccess(list);
-                })
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
-    }
-
-    public void sendNotification(AppNotification notification, Callback<Void> callback) {
-        DocumentReference docRef = col.document();
-        notification.setNotificationId(docRef.getId());
-
-        docRef.set(notification)
-                .addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
-    }
-
-    public void markAsRead(String notificationId, Callback<Void> callback) {
-        col.document(notificationId).update("read", true)
-                .addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
-    }
-
-    public void clearAllNotifications(String userId, Callback<Void> callback) {
-        col.whereEqualTo("userId", userId).get()
-                .addOnSuccessListener(snap -> {
-                    WriteBatch batch = db.batch();
-                    for (DocumentSnapshot doc : snap.getDocuments()) {
-                        batch.delete(doc.getReference());
-                    }
-                    batch.commit()
-                            .addOnSuccessListener(v -> callback.onSuccess(null))
-                            .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
-                })
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
-    }
+    private final ApiService api;
+    public NotificationRepository(){ Context c=FixFinderApp.getContext(); api = ApiClient.get(c==null?null:new SessionManager(c)).create(ApiService.class); }
+    public void getUserNotifications(String userId, Callback<ArrayList<AppNotification>> callback){ ApiCallback.enqueue(api.notifications(), new ListCb<>(callback)); }
+    public void sendNotification(AppNotification notification, Callback<Void> callback){ callback.onError("Sending notifications is server-side in this version."); }
+    public void markAsRead(String notificationId, Callback<Void> callback){ ApiCallback.enqueue(api.markRead(notificationId), new MapCb(callback)); }
+    public void clearAllNotifications(String userId, Callback<Void> callback){ ApiCallback.enqueue(api.markAllRead(), new MapCb(callback)); }
+    static class ListCb<T> implements Callback<List<T>> { private final Callback<ArrayList<T>> cb; ListCb(Callback<ArrayList<T>> cb){this.cb=cb;} public void onSuccess(List<T> r){ cb.onSuccess(r==null?new ArrayList<>():new ArrayList<>(r)); } public void onError(String m){ cb.onError(m);} }
+    static class MapCb implements Callback<Map<String,String>> { private final Callback<Void> cb; MapCb(Callback<Void> cb){this.cb=cb;} public void onSuccess(Map<String,String> r){ cb.onSuccess(null);} public void onError(String m){ cb.onError(m);} }
 }

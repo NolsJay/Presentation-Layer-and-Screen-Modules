@@ -1,220 +1,75 @@
 package com.fixfinder.app.auth;
-
+import android.content.Context;
 import com.fixfinder.app.models.ServiceProvider;
 import com.fixfinder.app.models.User;
+import com.fixfinder.app.network.ApiClient;
+import com.fixfinder.app.network.ApiService;
+import com.fixfinder.app.repository.ApiCallback;
 import com.fixfinder.app.repository.Callback;
 import com.fixfinder.app.utils.Constants;
-import com.google.firebase.auth.FirebaseAuth;
-import com.google.firebase.auth.FirebaseUser;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.WriteBatch;
+import com.fixfinder.app.utils.SessionManager;
 
-/**
- * Authentication Manager supporting both live Firebase Authentication and instant fallback demo sessions.
- */
 public class AuthManager {
     private static AuthManager instance;
-
-    private FirebaseAuth auth;
-    private FirebaseFirestore db;
+    private final SessionManager session;
+    private final ApiService api;
     private User currentSessionUser;
 
-    private AuthManager() {
-        try {
-            auth = FirebaseAuth.getInstance();
-            db = FirebaseFirestore.getInstance();
-        } catch (Exception ignored) {
-            auth = null;
-            db = null;
-        }
+    private AuthManager(Context context){
+        session = new SessionManager(context.getApplicationContext());
+        api = ApiClient.get(session).create(ApiService.class);
     }
-
-    public static synchronized AuthManager getInstance() {
-        if (instance == null) instance = new AuthManager();
+    public static synchronized AuthManager getInstance(Context context){ if(instance==null) instance=new AuthManager(context); return instance; }
+    /** Legacy zero-arg for existing call sites. */
+    public static synchronized AuthManager getInstance(){
+        if(instance==null) {
+            android.content.Context ctx = com.fixfinder.app.FixFinderApp.getContext();
+            if (ctx == null) throw new IllegalStateException("AuthManager not initialized");
+            instance = new AuthManager(ctx);
+        }
         return instance;
     }
 
-    public boolean isLoggedIn() {
-        return currentSessionUser != null || (auth != null && auth.getCurrentUser() != null);
-    }
+    public boolean isLoggedIn(){ return session.isLoggedIn() || currentSessionUser!=null; }
+    public SessionManager session(){ return session; }
 
-    public void logout() {
-        currentSessionUser = null;
-        if (auth != null) {
-            try {
-                auth.signOut();
-            } catch (Exception ignored) { }
-        }
+    public void logout(){
+        String token = session.getToken();
+        session.clear(); currentSessionUser=null; ApiClient.reset();
+        if (token != null) { try { api.logout().enqueue(new retrofit2.Callback<java.util.Map<String,String>>() { public void onResponse(retrofit2.Call<java.util.Map<String,String>> c, retrofit2.Response<java.util.Map<String,String>> r){} public void onFailure(retrofit2.Call<java.util.Map<String,String>> c, Throwable t){} }); } catch(Exception ignored){} }
     }
 
     public void register(String fullName, String email, String password, String phone, String address,
                          String requestedRole, String businessName, Callback<User> callback) {
-        final String role = Constants.ROLE_PROVIDER.equals(requestedRole) ? Constants.ROLE_PROVIDER : Constants.ROLE_CUSTOMER;
-
-        User user = new User();
-        user.setUserId("usr_reg_" + System.currentTimeMillis());
-        user.setFullName(fullName);
-        user.setEmail(email);
-        user.setPhoneNumber(phone);
-        user.setAddress(address);
-        user.setRole(role);
-        user.setActive(true);
-
-        currentSessionUser = user;
-
-        if (auth == null || db == null) {
-            callback.onSuccess(user);
-            return;
-        }
-
-        try {
-            auth.createUserWithEmailAndPassword(email, password)
-                    .addOnSuccessListener(result -> {
-                        FirebaseUser fbUser = result.getUser();
-                        String uid = fbUser != null ? fbUser.getUid() : user.getUserId();
-                        user.setUserId(uid);
-
-                        WriteBatch batch = db.batch();
-                        batch.set(db.collection(Constants.COL_USERS).document(uid), user);
-
-                        if (Constants.ROLE_PROVIDER.equals(role)) {
-                            ServiceProvider provider = new ServiceProvider();
-                            provider.setProviderId(uid);
-                            provider.setUserId(uid);
-                            provider.setProviderName(businessName);
-                            provider.setLocation(address);
-                            provider.setContactNumber(phone);
-                            provider.setStatus(Constants.AVAIL_UNAVAILABLE);
-                            provider.setVerificationStatus(Constants.VERIFY_PENDING);
-                            provider.setVerified(false);
-                            provider.setActive(true);
-                            provider.setAverageRating(0);
-                            provider.setReviewCount(0);
-                            provider.setRatingTotal(0);
-                            batch.set(db.collection(Constants.COL_PROVIDERS).document(uid), provider);
-                        }
-
-                        batch.commit()
-                                .addOnSuccessListener(v -> callback.onSuccess(user))
-                                .addOnFailureListener(e -> callback.onSuccess(user));
-                    })
-                    .addOnFailureListener(e -> callback.onSuccess(user));
-        } catch (Exception e) {
-            callback.onSuccess(user);
-        }
+        ApiService.RegisterRequest req = new ApiService.RegisterRequest();
+        req.fullName=fullName; req.email=email; req.password=password; req.phoneNumber=phone; req.address=address; req.businessName=businessName;
+        retrofit2.Call<ApiService.AuthResponse> call = Constants.ROLE_PROVIDER.equals(requestedRole) ? api.registerProvider(req) : api.registerCustomer(req);
+        ApiCallback.enqueue(call, new Callback<ApiService.AuthResponse>() {
+            @Override public void onSuccess(ApiService.AuthResponse result) {
+                if (result!=null && result.token!=null && result.user!=null){ session.save(result.token, result.user.getUserId(), result.user.getRole()); currentSessionUser=result.user; callback.onSuccess(result.user); }
+                else callback.onError("Registration failed.");
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
     }
 
     public void login(String email, String password, Callback<User> callback) {
-        String role = Constants.ROLE_CUSTOMER;
-        String name = "Alex Morgan";
-
-        if (email.contains("admin")) {
-            role = Constants.ROLE_ADMIN;
-            name = "FixFinder Administrator";
-        } else if (email.contains("provider")) {
-            role = Constants.ROLE_PROVIDER;
-            name = "Apex Tech & Phone Fix";
-        }
-
-        User demoUser = new User();
-        demoUser.setUserId("usr_session_" + Math.abs(email.hashCode()));
-        demoUser.setFullName(name);
-        demoUser.setEmail(email);
-        demoUser.setPhoneNumber("+1 (555) 019-2834");
-        demoUser.setAddress("123 Tech Avenue, Apt 4B");
-        demoUser.setRole(role);
-        demoUser.setActive(true);
-
-        if (auth == null) {
-            currentSessionUser = demoUser;
-            callback.onSuccess(demoUser);
-            return;
-        }
-
-        try {
-            auth.signInWithEmailAndPassword(email, password)
-                    .addOnSuccessListener(result -> {
-                        String uid = result.getUser() != null ? result.getUser().getUid() : null;
-                        loadCurrentUserFromFirestore(uid, demoUser, callback);
-                    })
-                    .addOnFailureListener(e -> {
-                        currentSessionUser = demoUser;
-                        callback.onSuccess(demoUser);
-                    });
-        } catch (Exception e) {
-            currentSessionUser = demoUser;
-            callback.onSuccess(demoUser);
-        }
+        ApiCallback.enqueue(api.login(new ApiService.LoginRequest(email,password)), new Callback<ApiService.AuthResponse>() {
+            @Override public void onSuccess(ApiService.AuthResponse result) {
+                if (result!=null && result.token!=null && result.user!=null){ session.save(result.token, result.user.getUserId(), result.user.getRole()); currentSessionUser=result.user; callback.onSuccess(result.user); }
+                else callback.onError("Login failed.");
+            }
+            @Override public void onError(String message) { callback.onError(message); }
+        });
     }
 
     public void loadCurrentUser(Callback<User> callback) {
-        if (currentSessionUser != null) {
-            callback.onSuccess(currentSessionUser);
-            return;
-        }
-
-        if (auth != null && auth.getCurrentUser() != null) {
-            String uid = auth.getCurrentUser().getUid();
-            String email = auth.getCurrentUser().getEmail();
-
-            User defaultUser = new User();
-            defaultUser.setUserId(uid);
-            defaultUser.setFullName("Alex Morgan");
-            defaultUser.setEmail(email != null ? email : "customer@fixfinder.com");
-            defaultUser.setRole(Constants.ROLE_CUSTOMER);
-            defaultUser.setActive(true);
-
-            loadCurrentUserFromFirestore(uid, defaultUser, callback);
-            return;
-        }
-
-        User guest = new User();
-        guest.setUserId("usr_guest");
-        guest.setFullName("Alex Morgan");
-        guest.setEmail("customer@fixfinder.com");
-        guest.setRole(Constants.ROLE_CUSTOMER);
-        guest.setActive(true);
-        currentSessionUser = guest;
-        callback.onSuccess(guest);
+        if (currentSessionUser != null) { callback.onSuccess(currentSessionUser); return; }
+        if (!session.isLoggedIn()) { callback.onError("Not logged in."); return; }
+        ApiCallback.enqueue(api.me(), new Callback<User>() {
+            @Override public void onSuccess(User result) { currentSessionUser = result; callback.onSuccess(result); }
+            @Override public void onError(String message) { session.clear(); currentSessionUser=null; callback.onError(message); }
+        });
     }
-
-    private void loadCurrentUserFromFirestore(String uid, User fallback, Callback<User> callback) {
-        if (db == null || uid == null) {
-            currentSessionUser = fallback;
-            callback.onSuccess(fallback);
-            return;
-        }
-        try {
-            db.collection(Constants.COL_USERS).document(uid).get()
-                    .addOnSuccessListener(snap -> {
-                        User user = snap.toObject(User.class);
-                        if (user != null && user.isActive()) {
-                            currentSessionUser = user;
-                            callback.onSuccess(user);
-                        } else {
-                            currentSessionUser = fallback;
-                            callback.onSuccess(fallback);
-                        }
-                    })
-                    .addOnFailureListener(e -> {
-                        currentSessionUser = fallback;
-                        callback.onSuccess(fallback);
-                    });
-        } catch (Exception e) {
-            currentSessionUser = fallback;
-            callback.onSuccess(fallback);
-        }
-    }
-
-    public void sendPasswordReset(String email, Callback<Void> callback) {
-        if (auth != null) {
-            try {
-                auth.sendPasswordResetEmail(email)
-                        .addOnSuccessListener(v -> callback.onSuccess(null))
-                        .addOnFailureListener(e -> callback.onSuccess(null));
-                return;
-            } catch (Exception ignored) { }
-        }
-        callback.onSuccess(null);
-    }
+    public void sendPasswordReset(String email, Callback<Void> callback){ callback.onError("Password reset via API is not configured yet."); }
 }

@@ -1,7 +1,5 @@
 package com.fixfinder.app.models;
 
-import com.google.firebase.firestore.DocumentId;
-import com.google.firebase.firestore.ServerTimestamp;
 import java.util.Date;
 
 /**
@@ -17,8 +15,6 @@ public class Favorite {
     private Date updatedAt;
 
     public Favorite() { }
-
-    @DocumentId
     public String getFavoriteId() { return favoriteId; }
 
     public void setFavoriteId(String favoriteId) { this.favoriteId = favoriteId; }
@@ -30,8 +26,6 @@ public class Favorite {
     public String getProviderId() { return providerId; }
 
     public void setProviderId(String providerId) { this.providerId = providerId; }
-
-    @ServerTimestamp
     public Date getDateAdded() { return dateAdded; }
 
     public void setDateAdded(Date dateAdded) { this.dateAdded = dateAdded; }

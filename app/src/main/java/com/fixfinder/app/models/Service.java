@@ -1,7 +1,5 @@
 package com.fixfinder.app.models;
 
-import com.google.firebase.firestore.DocumentId;
-import com.google.firebase.firestore.ServerTimestamp;
 import java.util.Date;
 
 /**
@@ -20,8 +18,6 @@ public class Service {
     private Date updatedAt;
 
     public Service() { }
-
-    @DocumentId
     public String getServiceId() { return serviceId; }
 
     public void setServiceId(String serviceId) { this.serviceId = serviceId; }
@@ -45,8 +41,6 @@ public class Service {
     public boolean isActive() { return active; }
 
     public void setActive(boolean active) { this.active = active; }
-
-    @ServerTimestamp
     public Date getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }

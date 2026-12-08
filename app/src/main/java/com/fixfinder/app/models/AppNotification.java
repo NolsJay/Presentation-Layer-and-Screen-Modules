@@ -1,7 +1,5 @@
 package com.fixfinder.app.models;
 
-import com.google.firebase.firestore.DocumentId;
-import com.google.firebase.firestore.ServerTimestamp;
 import java.util.Date;
 
 /**
@@ -20,8 +18,6 @@ public class AppNotification {
     private Date createdAt;
 
     public AppNotification() { }
-
-    @DocumentId
     public String getNotificationId() { return notificationId; }
 
     public void setNotificationId(String notificationId) { this.notificationId = notificationId; }
@@ -49,8 +45,6 @@ public class AppNotification {
     public boolean isRead() { return read; }
 
     public void setRead(boolean read) { this.read = read; }
-
-    @ServerTimestamp
     public Date getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }

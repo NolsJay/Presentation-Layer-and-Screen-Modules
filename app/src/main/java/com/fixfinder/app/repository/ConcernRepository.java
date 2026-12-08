@@ -1,74 +1,27 @@
 package com.fixfinder.app.repository;
-
+import android.content.Context;
+import com.fixfinder.app.FixFinderApp;
 import com.fixfinder.app.models.RepairConcern;
-import com.fixfinder.app.utils.Constants;
-import com.fixfinder.app.utils.ErrorMessages;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.DocumentReference;
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.Query;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
-import java.util.Random;
-
+import com.fixfinder.app.network.ApiClient; import com.fixfinder.app.network.ApiService; import com.fixfinder.app.utils.SessionManager;
+import java.util.ArrayList; import java.util.List;
 public class ConcernRepository {
-    private final FirebaseFirestore db = FirebaseFirestore.getInstance();
-    private final CollectionReference col = db.collection(Constants.COL_CONCERNS);
-
-    public void submitConcern(RepairConcern concern, Callback<String> callback) {
-        DocumentReference docRef = col.document();
-        String concernId = docRef.getId();
-        String code = "RC-" + (1000 + new Random().nextInt(9000));
-
-        concern.setConcernId(concernId);
-        concern.setConcernCode(code);
-        if (concern.getStatus() == null) {
-            concern.setStatus(Constants.STATUS_PENDING);
-        }
-
-        docRef.set(concern)
-                .addOnSuccessListener(v -> callback.onSuccess(code))
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+    private final ApiService api;
+    public ConcernRepository(){ Context c=FixFinderApp.getContext(); api = ApiClient.get(c==null?null:new SessionManager(c)).create(ApiService.class); }
+    public void submitConcern(RepairConcern concern, Callback<String> callback){
+        ApiService.ConcernRequest req = new ApiService.ConcernRequest();
+        req.concernTitle=concern.getConcernTitle(); req.description=concern.getDescription(); req.providerId=concern.getProviderId(); req.providerName=concern.getProviderName();
+        req.categoryId=concern.getCategoryId(); req.categoryName=concern.getCategoryName(); req.preferredLocation=concern.getPreferredLocation(); req.contactInfo=concern.getContactInfo(); req.imageUrl=concern.getImageUrl();
+        ApiCallback.enqueue(api.createConcern(req), new Callback<RepairConcern>() {
+            @Override public void onSuccess(RepairConcern result){ callback.onSuccess(result!=null && result.getConcernCode()!=null?result.getConcernCode():"Submitted"); }
+            @Override public void onError(String message){ callback.onError(message); }
+        });
     }
-
-    public void getUserConcerns(String userId, Callback<ArrayList<RepairConcern>> callback) {
-        col.whereEqualTo("userId", userId)
-                .orderBy("dateSubmitted", Query.Direction.DESCENDING)
-                .get()
-                .addOnSuccessListener(snap -> {
-                    ArrayList<RepairConcern> list = new ArrayList<>(snap.toObjects(RepairConcern.class));
-                    callback.onSuccess(list);
-                })
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+    public void getUserConcerns(String userId, Callback<ArrayList<RepairConcern>> callback){ ApiCallback.enqueue(api.myConcerns(), new ListCb<>(callback)); }
+    public void getProviderConcerns(String providerId, Callback<ArrayList<RepairConcern>> callback){ ApiCallback.enqueue(api.providerConcerns(), new ListCb<>(callback)); }
+    public void updateConcernStatus(String concernId, String status, Callback<Void> callback){ updateConcernStatus(concernId,status,null,null,callback); }
+    public void updateConcernStatus(String concernId, String status, String providerId, String providerName, Callback<Void> callback){
+        ApiService.StatusRequest req = new ApiService.StatusRequest(status); req.providerId=providerId; req.providerName=providerName;
+        ApiCallback.enqueue(api.updateConcernStatus(concernId, req), new Callback<RepairConcern>() { @Override public void onSuccess(RepairConcern result){ callback.onSuccess(null);} @Override public void onError(String message){ callback.onError(message);} });
     }
-
-    public void getProviderConcerns(String providerId, Callback<ArrayList<RepairConcern>> callback) {
-        col.whereEqualTo("providerId", providerId)
-                .orderBy("dateSubmitted", Query.Direction.DESCENDING)
-                .get()
-                .addOnSuccessListener(snap -> {
-                    ArrayList<RepairConcern> list = new ArrayList<>(snap.toObjects(RepairConcern.class));
-                    callback.onSuccess(list);
-                })
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
-    }
-
-    public void updateConcernStatus(String concernId, String status, Callback<Void> callback) {
-        updateConcernStatus(concernId, status, null, null, callback);
-    }
-
-    public void updateConcernStatus(String concernId, String status, String providerId, String providerName, Callback<Void> callback) {
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("status", status);
-        updates.put("updatedAt", FieldValue.serverTimestamp());
-        if (providerId != null) updates.put("providerId", providerId);
-        if (providerName != null) updates.put("providerName", providerName);
-
-        col.document(concernId).update(updates)
-                .addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
-    }
+    static class ListCb<T> implements Callback<List<T>> { private final Callback<ArrayList<T>> cb; ListCb(Callback<ArrayList<T>> cb){this.cb=cb;} public void onSuccess(List<T> r){ cb.onSuccess(r==null?new ArrayList<>():new ArrayList<>(r)); } public void onError(String m){ cb.onError(m);} }
 }

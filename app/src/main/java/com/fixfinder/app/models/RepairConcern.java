@@ -1,9 +1,6 @@
 package com.fixfinder.app.models;
 
 import com.fixfinder.app.utils.Constants;
-import com.google.firebase.firestore.DocumentId;
-import com.google.firebase.firestore.Exclude;
-import com.google.firebase.firestore.ServerTimestamp;
 import java.util.Date;
 
 /**
@@ -30,8 +27,6 @@ public class RepairConcern implements Comparable<RepairConcern> {
     private Date updatedAt;
 
     public RepairConcern() { }
-
-    @DocumentId
     public String getConcernId() { return concernId; }
 
     public void setConcernId(String concernId) { this.concernId = concernId; }
@@ -87,8 +82,6 @@ public class RepairConcern implements Comparable<RepairConcern> {
     public String getStatus() { return status; }
 
     public void setStatus(String status) { this.status = status; }
-
-    @ServerTimestamp
     public Date getDateSubmitted() { return dateSubmitted; }
 
     public void setDateSubmitted(Date dateSubmitted) { this.dateSubmitted = dateSubmitted; }
@@ -96,8 +89,6 @@ public class RepairConcern implements Comparable<RepairConcern> {
     public Date getUpdatedAt() { return updatedAt; }
 
     public void setUpdatedAt(Date updatedAt) { this.updatedAt = updatedAt; }
-
-    @Exclude
     public boolean isFinished() {
         return Constants.STATUS_COMPLETED.equals(status) || Constants.STATUS_CANCELLED.equals(status);
     }

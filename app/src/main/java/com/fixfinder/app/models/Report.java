@@ -1,7 +1,5 @@
-﻿package com.fixfinder.app.models;
+package com.fixfinder.app.models;
 
-import com.google.firebase.firestore.DocumentId;
-import com.google.firebase.firestore.ServerTimestamp;
 import java.util.Date;
 
 /**
@@ -24,8 +22,6 @@ public class Report {
     private String adminNotes;
 
     public Report() { }
-
-    @DocumentId
     public String getReportId() { return reportId; }
 
     public void setReportId(String reportId) { this.reportId = reportId; }
@@ -68,8 +64,6 @@ public class Report {
     public String getStatus() { return status; }
 
     public void setStatus(String status) { this.status = status; }
-
-    @ServerTimestamp
     public Date getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }

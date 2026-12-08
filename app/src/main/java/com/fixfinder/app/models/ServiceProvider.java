@@ -1,7 +1,5 @@
-﻿package com.fixfinder.app.models;
+package com.fixfinder.app.models;
 
-import com.google.firebase.firestore.DocumentId;
-import com.google.firebase.firestore.ServerTimestamp;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -38,8 +36,6 @@ public class ServiceProvider {
     private Date updatedAt;
 
     public ServiceProvider() { }
-
-    @DocumentId
     public String getProviderId() { return providerId; }
 
     public void setProviderId(String providerId) { this.providerId = providerId; }
@@ -127,8 +123,6 @@ public class ServiceProvider {
     public int getRatingTotal() { return ratingTotal; }
 
     public void setRatingTotal(int ratingTotal) { this.ratingTotal = ratingTotal; }
-
-    @ServerTimestamp
     public Date getCreatedAt() { return createdAt; }
 
     public void setCreatedAt(Date createdAt) { this.createdAt = createdAt; }

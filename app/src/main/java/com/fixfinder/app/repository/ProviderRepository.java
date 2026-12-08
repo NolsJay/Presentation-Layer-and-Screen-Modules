@@ -1,83 +1,43 @@
 package com.fixfinder.app.repository;
-
+import android.content.Context;
+import com.fixfinder.app.FixFinderApp;
 import com.fixfinder.app.models.ServiceProvider;
-import com.fixfinder.app.utils.Constants;
-import com.fixfinder.app.utils.ErrorMessages;
-import com.google.firebase.firestore.CollectionReference;
-import com.google.firebase.firestore.FieldValue;
-import com.google.firebase.firestore.FirebaseFirestore;
-import com.google.firebase.firestore.Query;
-
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
-
+import com.fixfinder.app.network.ApiClient; import com.fixfinder.app.network.ApiService; import com.fixfinder.app.utils.SessionManager;
+import java.util.ArrayList; import java.util.List;
 public class ProviderRepository {
-    private final FirebaseFirestore db = FirebaseFirestore.getInstance();
-    private final CollectionReference col = db.collection(Constants.COL_PROVIDERS);
-
-    public void getProviderById(String providerId, Callback<ServiceProvider> callback) {
-        col.document(providerId).get()
-                .addOnSuccessListener(snap -> {
-                    ServiceProvider provider = snap.toObject(ServiceProvider.class);
-                    if (provider != null) {
-                        callback.onSuccess(provider);
-                    } else {
-                        callback.onError("Provider not found.");
-                    }
-                })
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+    private final ApiService api;
+    public ProviderRepository(Context context){ api = ApiClient.get(new SessionManager(context.getApplicationContext())).create(ApiService.class); }
+    public ProviderRepository(){ Context c=FixFinderApp.getContext(); api = ApiClient.get(c==null?null:new SessionManager(c)).create(ApiService.class); }
+    public void getProviderById(String providerId, Callback<ServiceProvider> callback){
+        ApiCallback.enqueue(api.provider(providerId), new Callback<ServiceProvider>() {
+            @Override public void onSuccess(ServiceProvider result){ callback.onSuccess(result); }
+            @Override public void onError(String message){
+                ApiCallback.enqueue(api.providerMe(), new Callback<ServiceProvider>() {
+                    @Override public void onSuccess(ServiceProvider result){ callback.onSuccess(result); }
+                    @Override public void onError(String message2){ callback.onError(message); }
+                });
+            }
+        });
     }
-
-    public void getAllProviders(Callback<ArrayList<ServiceProvider>> callback) {
-        col.whereEqualTo("active", true).get()
-                .addOnSuccessListener(snap -> {
-                    ArrayList<ServiceProvider> list = new ArrayList<>(snap.toObjects(ServiceProvider.class));
-                    callback.onSuccess(list);
-                })
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+    public void getAllProviders(Callback<ArrayList<ServiceProvider>> callback){ list(null,null,null,callback); }
+    public void getProvidersByCategory(String categoryId, Callback<ArrayList<ServiceProvider>> callback){ list(null,null,categoryId,callback); }
+    public void getTopRatedProviders(int limit, Callback<ArrayList<ServiceProvider>> callback){
+        ApiCallback.enqueue(api.providers(null,null,null), new Callback<List<ServiceProvider>>() {
+            @Override public void onSuccess(List<ServiceProvider> result){ ArrayList<ServiceProvider> out = new ArrayList<>(); if(result!=null){ out.addAll(result.subList(0, Math.min(limit, result.size()))); } callback.onSuccess(out); }
+            @Override public void onError(String message){ callback.onError(message); }
+        });
     }
-
-    public void getProvidersByCategory(String categoryId, Callback<ArrayList<ServiceProvider>> callback) {
-        col.whereArrayContains("categoryIds", categoryId)
-                .whereEqualTo("active", true)
-                .get()
-                .addOnSuccessListener(snap -> {
-                    ArrayList<ServiceProvider> list = new ArrayList<>(snap.toObjects(ServiceProvider.class));
-                    callback.onSuccess(list);
-                })
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+    public void search(String q, String location, Callback<ArrayList<ServiceProvider>> callback){ list(q,location,null,callback); }
+    public void updateStatus(String providerId, String status, Callback<Void> callback){
+        ApiCallback.enqueue(api.updateProviderStatus(providerId, new ApiService.StatusRequest(status)), new Callback<ServiceProvider>() { @Override public void onSuccess(ServiceProvider r){ callback.onSuccess(null);} @Override public void onError(String m){ callback.onError(m);} });
     }
-
-    public void getTopRatedProviders(int limit, Callback<ArrayList<ServiceProvider>> callback) {
-        col.whereEqualTo("active", true)
-                .orderBy("averageRating", Query.Direction.DESCENDING)
-                .limit(limit)
-                .get()
-                .addOnSuccessListener(snap -> {
-                    ArrayList<ServiceProvider> list = new ArrayList<>(snap.toObjects(ServiceProvider.class));
-                    callback.onSuccess(list);
-                })
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+    public void verifyProvider(String providerId, String verificationStatus, boolean verified, Callback<Void> callback){
+        ApiCallback.enqueue(api.verifyProvider(providerId, new ApiService.VerifyRequest(verificationStatus, verified)), new Callback<ServiceProvider>() { @Override public void onSuccess(ServiceProvider r){ callback.onSuccess(null);} @Override public void onError(String m){ callback.onError(m);} });
     }
-
-    public void updateStatus(String providerId, String status, Callback<Void> callback) {
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("status", status);
-        updates.put("updatedAt", FieldValue.serverTimestamp());
-        col.document(providerId).update(updates)
-                .addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
-    }
-
-    public void verifyProvider(String providerId, String verificationStatus, boolean verified, Callback<Void> callback) {
-        Map<String, Object> updates = new HashMap<>();
-        updates.put("verificationStatus", verificationStatus);
-        updates.put("verified", verified);
-        updates.put("updatedAt", FieldValue.serverTimestamp());
-
-        col.document(providerId).update(updates)
-                .addOnSuccessListener(v -> callback.onSuccess(null))
-                .addOnFailureListener(e -> callback.onError(ErrorMessages.firestore(e)));
+    private void list(String q, String location, String categoryId, Callback<ArrayList<ServiceProvider>> callback){
+        ApiCallback.enqueue(api.providers(q,location,categoryId), new Callback<List<ServiceProvider>>() {
+            @Override public void onSuccess(List<ServiceProvider> result){ callback.onSuccess(result==null?new ArrayList<>():new ArrayList<>(result)); }
+            @Override public void onError(String message){ callback.onError(message); }
+        });
     }
 }
