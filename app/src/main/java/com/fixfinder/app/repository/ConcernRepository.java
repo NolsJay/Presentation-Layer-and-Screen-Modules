@@ -16,8 +16,15 @@ public class ConcernRepository {
             @Override public void onError(String message){ callback.onError(message); }
         });
     }
+    public void uploadPhoto(String dataUrl, Callback<String> callback){
+        ApiCallback.enqueue(api.uploadConcernPhoto(new ApiService.PhotoRequest(dataUrl, "concern.jpg")), new Callback<ApiService.PhotoResponse>() {
+            @Override public void onSuccess(ApiService.PhotoResponse result){ callback.onSuccess(result != null ? result.imageUrl : null); }
+            @Override public void onError(String message){ callback.onError(message); }
+        });
+    }
     public void getUserConcerns(String userId, Callback<ArrayList<RepairConcern>> callback){ ApiCallback.enqueue(api.myConcerns(), new ListCb<>(callback)); }
     public void getProviderConcerns(String providerId, Callback<ArrayList<RepairConcern>> callback){ ApiCallback.enqueue(api.providerConcerns(), new ListCb<>(callback)); }
+    public void getConcern(String concernId, Callback<RepairConcern> callback){ ApiCallback.enqueue(api.concern(concernId), callback); }
     public void updateConcernStatus(String concernId, String status, Callback<Void> callback){ updateConcernStatus(concernId,status,null,null,callback); }
     public void updateConcernStatus(String concernId, String status, String providerId, String providerName, Callback<Void> callback){
         ApiService.StatusRequest req = new ApiService.StatusRequest(status); req.providerId=providerId; req.providerName=providerName;

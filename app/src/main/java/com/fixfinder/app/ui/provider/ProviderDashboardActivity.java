@@ -17,9 +17,9 @@ import com.fixfinder.app.repository.Callback;
 import com.fixfinder.app.repository.ConcernRepository;
 import com.fixfinder.app.repository.ProviderRepository;
 import com.fixfinder.app.ui.base.BaseActivity;
+import com.fixfinder.app.ui.concern.ConcernDetailsActivity;
 import com.fixfinder.app.ui.reviews.ReviewsActivity;
 import com.fixfinder.app.utils.Constants;
-import com.fixfinder.app.utils.SampleData;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.ArrayList;
@@ -41,7 +41,7 @@ public class ProviderDashboardActivity extends BaseActivity {
         setContentView(binding.getRoot());
 
         binding.rvProviderConcerns.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new ConcernAdapter(concernsList, this::showConcernStatusDialog);
+        adapter = new ConcernAdapter(concernsList, this::showConcernStatusDialog, this::openConcernDetails);
         binding.rvProviderConcerns.setAdapter(adapter);
 
         loadProviderData();
@@ -65,8 +65,9 @@ public class ProviderDashboardActivity extends BaseActivity {
             @Override
             public void onError(String message) {
                 if (!isUiAlive()) return;
-                concernsList.addAll(SampleData.getConcerns());
+                concernsList.clear();
                 adapter.notifyDataSetChanged();
+                binding.tvStatConcernsCount.setText("0");
             }
         });
     }
@@ -94,9 +95,10 @@ public class ProviderDashboardActivity extends BaseActivity {
             @Override
             public void onSuccess(ArrayList<RepairConcern> result) {
                 if (!isUiAlive()) return;
-                List<RepairConcern> list = (result != null && !result.isEmpty()) ? result : SampleData.getConcerns();
                 concernsList.clear();
-                concernsList.addAll(list);
+                if (result != null) {
+                    concernsList.addAll(result);
+                }
                 adapter.notifyDataSetChanged();
                 binding.tvStatConcernsCount.setText(String.valueOf(concernsList.size()));
             }
@@ -105,9 +107,8 @@ public class ProviderDashboardActivity extends BaseActivity {
             public void onError(String message) {
                 if (!isUiAlive()) return;
                 concernsList.clear();
-                concernsList.addAll(SampleData.getConcerns());
                 adapter.notifyDataSetChanged();
-                binding.tvStatConcernsCount.setText(String.valueOf(concernsList.size()));
+                binding.tvStatConcernsCount.setText("0");
             }
         });
     }
@@ -140,6 +141,12 @@ public class ProviderDashboardActivity extends BaseActivity {
             intent.putExtra(ReviewsActivity.EXTRA_PROVIDER_NAME, binding.tvBusinessName.getText().toString());
             startActivity(intent);
         });
+    }
+
+    private void openConcernDetails(RepairConcern concern) {
+        Intent intent = new Intent(this, ConcernDetailsActivity.class);
+        intent.putExtra(ConcernDetailsActivity.EXTRA_CONCERN_ID, concern.getConcernId());
+        startActivity(intent);
     }
 
     private void showConcernStatusDialog(RepairConcern concern) {

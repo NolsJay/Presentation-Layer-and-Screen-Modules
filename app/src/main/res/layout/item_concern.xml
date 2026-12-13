@@ -83,6 +83,15 @@
             android:maxLines="2"
             android:ellipsize="end" />
 
+        <ImageView
+            android:id="@+id/ivConcernImage"
+            android:layout_width="match_parent"
+            android:layout_height="160dp"
+            android:layout_marginTop="10dp"
+            android:scaleType="centerCrop"
+            android:visibility="gone"
+            android:contentDescription="Attached concern photo" />
+
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"

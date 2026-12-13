@@ -7,6 +7,7 @@ import com.fixfinder.app.network.ApiService;
 import com.fixfinder.app.repository.ApiCallback;
 import com.fixfinder.app.repository.Callback;
 import com.fixfinder.app.utils.Constants;
+import com.fixfinder.app.utils.ErrorMessages;
 import com.fixfinder.app.utils.SessionManager;
 
 public class AuthManager {
@@ -46,7 +47,7 @@ public class AuthManager {
         retrofit2.Call<ApiService.AuthResponse> call = Constants.ROLE_PROVIDER.equals(requestedRole) ? api.registerProvider(req) : api.registerCustomer(req);
         ApiCallback.enqueue(call, new Callback<ApiService.AuthResponse>() {
             @Override public void onSuccess(ApiService.AuthResponse result) {
-                if (result!=null && result.token!=null && result.user!=null){ session.save(result.token, result.user.getUserId(), result.user.getRole()); currentSessionUser=result.user; callback.onSuccess(result.user); }
+                if (result!=null && result.token!=null && result.user!=null){ session.save(result.token, result.user.getUserId(), result.user.getRole()); ApiClient.reset(); currentSessionUser=result.user; callback.onSuccess(result.user); }
                 else callback.onError("Registration failed.");
             }
             @Override public void onError(String message) { callback.onError(message); }
@@ -56,7 +57,7 @@ public class AuthManager {
     public void login(String email, String password, Callback<User> callback) {
         ApiCallback.enqueue(api.login(new ApiService.LoginRequest(email,password)), new Callback<ApiService.AuthResponse>() {
             @Override public void onSuccess(ApiService.AuthResponse result) {
-                if (result!=null && result.token!=null && result.user!=null){ session.save(result.token, result.user.getUserId(), result.user.getRole()); currentSessionUser=result.user; callback.onSuccess(result.user); }
+                if (result!=null && result.token!=null && result.user!=null){ session.save(result.token, result.user.getUserId(), result.user.getRole()); ApiClient.reset(); currentSessionUser=result.user; callback.onSuccess(result.user); }
                 else callback.onError("Login failed.");
             }
             @Override public void onError(String message) { callback.onError(message); }
@@ -65,10 +66,27 @@ public class AuthManager {
 
     public void loadCurrentUser(Callback<User> callback) {
         if (currentSessionUser != null) { callback.onSuccess(currentSessionUser); return; }
-        if (!session.isLoggedIn()) { callback.onError("Not logged in."); return; }
-        ApiCallback.enqueue(api.me(), new Callback<User>() {
-            @Override public void onSuccess(User result) { currentSessionUser = result; callback.onSuccess(result); }
-            @Override public void onError(String message) { session.clear(); currentSessionUser=null; callback.onError(message); }
+        if (!session.isLoggedIn()) { callback.onError("Please log in to continue."); return; }
+        api.me().enqueue(new retrofit2.Callback<User>() {
+            @Override
+            public void onResponse(retrofit2.Call<User> call, retrofit2.Response<User> response) {
+                if (response.isSuccessful() && response.body() != null) {
+                    currentSessionUser = response.body();
+                    callback.onSuccess(currentSessionUser);
+                    return;
+                }
+                int code = response.code();
+                if (code == 401 || code == 403 || code == 404) {
+                    session.clear();
+                    currentSessionUser = null;
+                }
+                callback.onError(ErrorMessages.http(response));
+            }
+
+            @Override
+            public void onFailure(retrofit2.Call<User> call, Throwable t) {
+                callback.onError(ErrorMessages.network(t));
+            }
         });
     }
     public void sendPasswordReset(String email, Callback<Void> callback){ callback.onError("Password reset via API is not configured yet."); }

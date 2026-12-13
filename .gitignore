@@ -6,3 +6,7 @@ build/
 .externalNativeBuild/
 .cxx/
 *.iml
+
+# Local backend secrets and dependencies
+.env
+fixfinder-api/node_modules/

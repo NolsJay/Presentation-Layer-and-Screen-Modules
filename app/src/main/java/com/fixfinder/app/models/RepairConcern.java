@@ -13,6 +13,9 @@ public class RepairConcern implements Comparable<RepairConcern> {
     private String concernCode;
     private String userId;
     private String customerName;
+    private String customerPhone;
+    private String customerEmail;
+    private String customerAddress;
     private String categoryId;
     private String categoryName;
     private String providerId;
@@ -42,6 +45,18 @@ public class RepairConcern implements Comparable<RepairConcern> {
     public String getCustomerName() { return customerName; }
 
     public void setCustomerName(String customerName) { this.customerName = customerName; }
+
+    public String getCustomerPhone() { return customerPhone; }
+
+    public void setCustomerPhone(String customerPhone) { this.customerPhone = customerPhone; }
+
+    public String getCustomerEmail() { return customerEmail; }
+
+    public void setCustomerEmail(String customerEmail) { this.customerEmail = customerEmail; }
+
+    public String getCustomerAddress() { return customerAddress; }
+
+    public void setCustomerAddress(String customerAddress) { this.customerAddress = customerAddress; }
 
     public String getCategoryId() { return categoryId; }
 

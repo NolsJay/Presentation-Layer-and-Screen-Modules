@@ -1,4 +1,4 @@
-﻿package com.fixfinder.app.utils;
+package com.fixfinder.app.utils;
 
 /** Central place for collection names, roles and status values (avoids typos in string literals). */
 public final class Constants {
